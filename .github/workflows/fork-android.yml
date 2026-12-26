@@ -60,8 +60,15 @@ jobs:
           QT_ANDROID_KEYSTORE_ALIAS: test
           QT_ANDROID_KEYSTORE_STORE_PASS: testtest
         run: deploy/build.sh -t android --abi arm64-v8a --sign
-      - uses: actions/upload-artifact@v4
+      - name: Pick the APK
+        run: |
+          dir=deploy/build/client/android-build
+          find "$dir" -name '*.apk' -exec ls -l {} +
+          apk="$dir/AmneziaVPN.apk"
+          [ -f "$apk" ] || apk=$(find "$dir" -name '*arm64-v8a-release.apk' | head -n 1)
+          cp "$apk" AppVpn.apk
+      - uses: actions/upload-artifact@v7
         with:
-          name: apk
-          path: deploy/build/client/android-build/**/*.apk
+          path: AppVpn.apk
+          archive: false
           if-no-files-found: error
