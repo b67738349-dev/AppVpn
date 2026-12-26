@@ -1,0 +1,67 @@
+name: Fork Android APK
+
+on:
+  push:
+    branches: [android-build]
+  workflow_dispatch:
+
+env:
+  QT_MIRROR: https://mirrors.ocf.berkeley.edu/qt/
+  QT_VERSION: 6.10.3
+  QT_MODULES: 'qtremoteobjects qt5compat qtimageformats qtshadertools'
+  NDK_VERSION: 27.0.11718014
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'true'
+      - name: Install desktop Qt
+        uses: jurplel/install-qt-action@v4.3.1
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: ${{ env.QT_MODULES }}
+          dir: ${{ runner.temp }}
+          py7zrversion: '==0.22.*'
+          extra: '--base ${{ env.QT_MIRROR }}'
+      - name: Install Android Qt
+        uses: jurplel/install-qt-action@v4.3.1
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: android
+          arch: android_arm64_v8a
+          modules: ${{ env.QT_MODULES }}
+          dir: ${{ runner.temp }}
+          py7zrversion: '==0.22.*'
+          extra: '--base ${{ env.QT_MIRROR }}'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-28 ndk;${{ env.NDK_VERSION }}"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: pip install "conan==2.28.0"
+      - name: Create a test signing key
+        run: keytool -genkeypair -keystore "$RUNNER_TEMP/test.keystore" -alias test -storepass testtest -keypass testtest -keyalg RSA -keysize 2048 -validity 365 -dname CN=test
+      - name: Build APK
+        env:
+          QT_INSTALL_DIR: ${{ runner.temp }}
+          QT_ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/test.keystore
+          QT_ANDROID_KEYSTORE_ALIAS: test
+          QT_ANDROID_KEYSTORE_STORE_PASS: testtest
+        run: deploy/build.sh -t android --abi arm64-v8a --sign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: deploy/build/client/android-build/**/*.apk
+          if-no-files-found: error
