@@ -67,6 +67,11 @@ jobs:
           apk="$dir/AmneziaVPN.apk"
           [ -f "$apk" ] || apk=$(find "$dir" -name '*arm64-v8a-release.apk' | head -n 1)
           cp "$apk" AppVpn.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$tools/apksigner" verify --verbose --print-certs AppVpn.apk
+          "$tools/zipalign" -c -v 4 AppVpn.apk | tail -n 3
+          "$tools/aapt2" dump badging AppVpn.apk | grep -E "^package|sdkVersion|targetSdk|native-code|testOnly|application-label:"
+          sha256sum AppVpn.apk
       - uses: actions/upload-artifact@v7
         with:
           path: AppVpn.apk
